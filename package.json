@@ -1,0 +1,55 @@
+{
+  "name": "dsh-mochi-mail",
+  "version": "1.0.0",
+  "description": "Hand signed tasks to DeepSeek Harness by email: verifies one-time Ed25519 signatures, runs each task in a project session and emails back a signed result.",
+  "license": "MIT",
+  "author": "philweigeomatics",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/philweigeomatics/dsh-mochi-mail.git"
+  },
+  "homepage": "https://github.com/philweigeomatics/dsh-mochi-mail#readme",
+  "bugs": "https://github.com/philweigeomatics/dsh-mochi-mail/issues",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "email",
+    "ed25519",
+    "outlook",
+    "microsoft-graph"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/delivery.test.js test/protocol.test.js test/reply.test.js test/security.test.js test/ui.test.js test/workspaces.test.js"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "tools",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "README.md",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

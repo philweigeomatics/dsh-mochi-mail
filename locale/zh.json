@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Mochi 邮件",
+    "description": "通过 Muse 或其他个人助手发送签名任务。Mochi 在匹配的项目或新工作区中新建 DSH 会话，回复邮件则沿用原会话，完成后发回签名结果。可在会话顶部查看实时状态，在「设置 → Mochi 邮件」中配置访问权限。",
+    "detail": "docs/DETAIL.md"
+  }
+}

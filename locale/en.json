@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Mochi Mail",
+    "description": "Send signed tasks through Muse or another personal agent. Mochi opens a new DSH session in a matching or new workspace, continues the same session for replies and emails back a signed result. Check live activity in the chat header and configure access in Settings → Mochi Mail.",
+    "detail": "docs/DETAIL.md"
+  }
+}

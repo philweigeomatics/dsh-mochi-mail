@@ -1,0 +1,9 @@
+node_modules/
+*.tgz
+*.log
+.DS_Store
+# Never commit keys or local state
+beanie-keys*.json
+tokens.json
+result-signing-key.json
+state.json*
