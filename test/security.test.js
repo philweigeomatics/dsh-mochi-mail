@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { MochiGateway } from '../lib/gateway.js';
-import { GraphError } from '../lib/mailbox.js';
+import { MOCHI_CLIENT_ID } from '../lib/auth.js';
+import { AuthError, GraphError } from '../lib/mailbox.js';
 import { htmlToText } from '../lib/graph.js';
 import { buildSignedTask, extractSignedBlock, validateTiming } from '../lib/signed-envelope.js';
 import { createTokenList, readTokenStore, writeTokenStore } from '../lib/tokens.js';
@@ -52,10 +53,18 @@ function fixture(t, config = {}) {
   return { dir, g, live, sent, created, deliver, store };
 }
 
-test('private keys are never written to disk and do not outlive the process', t => {
+test('private keys are never written to disk and do not outlive the process', async t => {
   const { dir, g } = fixture(t);
   mkdirSync(g.handoffDir, { recursive: true });
-  writeFileSync(join(g.handoffDir, 'beanie-keys.json'), 'left by an older version');
+  const leftovers = ['mochi-keys.json', 'beanie-keys.json'].map(name => join(g.handoffDir, name)); // 1.0 used the second name
+  for (const file of leftovers) {
+    writeFileSync(file, 'left by the command line or an older version');
+    assert.equal(g.keyFileOnDisk(), file);
+    g.issueTokens({ days: 7, count: 3 });
+    assert.equal(existsSync(file), false);
+    writeFileSync(file, 'again'); g.revokeTokens();
+    assert.equal(existsSync(file), false);
+  }
   g.issueTokens({ days: 7, count: 3 });
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
   for (const f of files) {
@@ -63,12 +72,12 @@ test('private keys are never written to disk and do not outlive the process', t 
     const text = readFileSync(join(f.parentPath, f.name), 'utf8');
     assert.doesNotMatch(text, /-----BEGIN PRIVATE KEY-----\s*(?:\\n)?[A-Za-z0-9+/]{20}/, f.name);
   }
-  assert.equal(existsSync(join(g.handoffDir, 'beanie-keys.json')), false);
-  assert.equal(JSON.parse(g.downloadKeysBundle().content).tokens.length, 3);
-  assert.match(g.handoffPrompt().text, /BEGIN PRIVATE KEY/);
+  assert.equal(g.keyFileOnDisk(), null);
+  assert.equal(JSON.parse((await g.downloadKeysBundle()).content).tokens.length, 3);
+  assert.match((await g.handoffPrompt()).text, /BEGIN PRIVATE KEY/);
   g.privateBundle = null; // a restart
-  assert.throws(() => g.downloadKeysBundle(), /no longer held/);
-  assert.match(g.handoffPrompt().error, /no longer held/);
+  await assert.rejects(() => g.downloadKeysBundle(), /no longer held/);
+  assert.match((await g.handoffPrompt()).error, /no longer held/);
 });
 
 test('admin actions are refused for every descendant of an email task', async t => {
@@ -100,12 +109,96 @@ test('a mailbox Microsoft does not identify is never adopted', async t => {
   }
 });
 
-test('no Microsoft sign-in starts until the user supplies their own app ID', async t => {
-  const { g } = fixture(t, { clientId: '' });
-  g.mailbox.startSignIn = async () => assert.fail('must not contact Microsoft');
-  assert.equal((await g.loginTick()).needsClientId, true);
-  assert.match((await g.startSignInNow()).error, /client\) ID/);
-  assert.equal(g.mailbox.config().clientId, '');
+test('the built-in Microsoft app is used unless the user enters their own', async t => {
+  const realFetch = globalThis.fetch, posted = [];
+  t.after(() => { globalThis.fetch = realFetch; });
+  globalThis.fetch = async (_url, init) => {
+    posted.push(new URLSearchParams(String(init.body)).get('client_id'));
+    return Response.json({ device_code: 'd', user_code: 'CODE', verification_uri: 'https://example.com', expires_in: 900 });
+  };
+  for (const clientId of ['', '  ', 'my-app']) {
+    const { g } = fixture(t, { clientId });
+    g.ctx.credentials.readRecord = async () => undefined;
+    assert.equal((await g.startSignInNow()).userCode, 'CODE');
+    assert.equal(g.configSnapshot().clientId, clientId, 'Settings shows only what the user entered');
+  }
+  assert.deepEqual(posted, [MOCHI_CLIENT_ID, MOCHI_CLIENT_ID, 'my-app']);
+  assert.match(MOCHI_CLIENT_ID, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+});
+
+test('a saved sign-in keeps its own app; a new app ID replaces it only once the new sign-in is approved', async t => {
+  const { g } = fixture(t, { clientId: 'first-app' });
+  let grant = { version: 1, account: bot, clientId: 'first-app', tenant: '', scope: 's', accessToken: 'old', refreshToken: 'r1', expiresAt: 0 };
+  g.ctx.credentials.readRecord = async () => grant && { kind: 'grant', payload: grant };
+  g.ctx.credentials.modifyRecord = async (_key, change) => { grant = (await change())?.payload; };
+  g.ctx.credentials.deleteRecord = async () => { grant = undefined; };
+  const realFetch = globalThis.fetch, posted = [];
+  t.after(() => { globalThis.fetch = realFetch; });
+  globalThis.fetch = async (_url, init) => {
+    posted.push(new URLSearchParams(String(init.body)));
+    return Response.json({ access_token: 'fresh', refresh_token: 'r2', expires_in: 3600, token_type: 'Bearer', scope: 's' });
+  };
+  assert.equal(await g.mailbox.accessToken(), 'fresh');
+  assert.equal(posted[0].get('client_id'), 'first-app');
+  assert.equal((await g.startSignInNow()).alreadySignedIn, true);
+  const app = async () => { g.ctx.agentPresets.list = async () => []; return (await g.status()).signInAppChanged; };
+  assert.equal(await app(), false);
+  // Cleared ID, as after an update: still connected through its old app, and offered the built-in one.
+  g.config = { ...g.config, clientId: '' };
+  assert.equal(await g.mailbox.accessToken({ force: true }), 'fresh');
+  assert.equal(posted.at(-1).get('client_id'), 'first-app');
+  assert.equal(await app(), true);
+  // A mistyped ID leaves the mailbox connected.
+  g.config = { ...g.config, clientId: 'typo' };
+  assert.equal(await app(), true);
+  g.mailbox.startSignIn = async () => { throw new Error('No such app registration'); };
+  assert.match((await g.startSignInNow()).error, /No such app/);
+  assert.equal(grant.clientId, 'first-app');
+  assert.match((await g.status()).switchError, /No such app/);
+  // A working ID starts a new sign-in. The old one keeps the inbox running until that is approved.
+  g.config = { ...g.config, clientId: 'my-app' };
+  g.mailbox.startSignIn = async () => ({ userCode: 'CODE', deviceCode: 'd', clientId: 'my-app', expiresAt: Date.now() + 60_000 });
+  assert.equal((await g.startSignInNow()).userCode, 'CODE');
+  assert.equal((await g.status()).switchError, '');
+  let checks = 0;
+  g.mailbox.listInbox = async () => { checks++; return []; };
+  g.mailbox.pollSignIn = async () => ({ pending: true });
+  await g.tick({ force: true });
+  assert.deepEqual([checks, grant.clientId, g.store.state.login.userCode], [1, 'first-app', 'CODE']);
+  // Every way the new sign-in can fail leaves the old one working and says why.
+  const record = { version: 1, clientId: 'my-app', accessToken: 'x', expiresAt: Date.now() + 3_600_000 };
+  const failures = [
+    [async () => { throw new AuthError('must allow public client flows'); }, /public client flows/],
+    [async () => ({ pending: false, record }), /someone@example\.org/],
+  ];
+  g.mailbox.identify = async () => ({ mail: 'someone@example.org' });
+  for (const [poll, reason] of failures) {
+    g.mailbox.pollSignIn = poll;
+    await g.tick({ force: true });
+    const now = await g.status();
+    assert.match(now.switchError, reason);
+    assert.deepEqual([grant.clientId, now.login, now.loginPaused], ['first-app', null, false]);
+    await g.startSignInNow();
+  }
+  g.store.state.login.expiresAt = Date.now() - 1;
+  await g.tick({ force: true });
+  assert.match((await g.status()).switchError, /expired/);
+  assert.equal(checks, 4);
+  assert.equal((await g.startSignInNow()).userCode, 'CODE');
+  g.mailbox.pollSignIn = async flow => ({ pending: false, record: { version: 1, clientId: flow.clientId, accessToken: 'x', expiresAt: Date.now() + 3_600_000 } });
+  g.mailbox.identify = async () => ({ mail: bot });
+  assert.equal((await g.loginTick()).signedIn, true);
+  assert.equal(grant.clientId, 'my-app');
+  assert.equal(await app(), false);
+  assert.equal((await g.startSignInNow()).alreadySignedIn, true);
+});
+
+test('Google guidance reaches tasks only when that connector is installed', t => {
+  const { g } = fixture(t);
+  g.outboxInstruction = () => '';
+  assert.doesNotMatch(g.buildPrompt({ id: 'x', instructions: 'Do it.' }), /google_/);
+  g.ctx.tools = { get: name => name === 'google_evidence' ? {} : undefined };
+  assert.match(g.buildPrompt({ id: 'x', instructions: 'Do it.' }), /google_mail/);
 });
 
 test('mail that waited while DSH was off still runs; mail that was late to the mailbox does not', () => {

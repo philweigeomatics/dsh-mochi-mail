@@ -80,7 +80,7 @@ test('settings sanitizer validates and normalizes fields', async () => {
   const patch = await sanitizeSettingsPatch(gateway, {
     mailboxAddress: 'Mochi.Tasks@Outlook.com', allowFrom: 'A@example.com\nb@example.com; a@example.com',
     subjectTag: '[my-tasks]', pollMinutes: '5', maxTasksPerHour: '0', maxAttachments: '10',
-    autoSignIn: false, replyOnAccept: false, replyOnComplete: false, tasksRoot: 'C:\\Tasks',
+    autoSignIn: false, replyOnAccept: false, replyOnComplete: false, tasksRoot: tmpdir(),
   });
   assert.equal(patch.mailboxAddress, 'mochi.tasks@outlook.com');
   assert.equal(patch.allowFrom, 'a@example.com\nb@example.com');
@@ -91,6 +91,10 @@ test('settings sanitizer validates and normalizes fields', async () => {
   assert.equal(patch.replyOnAccept, false);
   assert.equal(patch.replyOnComplete, false);
   await assert.rejects(() => sanitizeSettingsPatch(gateway, { mailboxAddress: 'not-an-email' }), /valid email/);
+  for (const provider of ['gmail.com', 'yahoo.co.uk', 'icloud.com']) {
+    await assert.rejects(() => sanitizeSettingsPatch(gateway, { mailboxAddress: `mochi@${provider}` }), /must be an Outlook\.com or Microsoft 365/);
+    assert.equal((await sanitizeSettingsPatch(gateway, { allowFrom: `owner@${provider}` })).allowFrom, `owner@${provider}`);
+  }
   await assert.rejects(() => sanitizeSettingsPatch(gateway, { allowFrom: 'good@example.com\nbad' }), /Not valid email addresses/);
   await assert.rejects(() => sanitizeSettingsPatch(gateway, { tasksRoot: 'relative/path' }), /absolute folder/);
   await assert.rejects(() => sanitizeSettingsPatch(gateway, { subjectTag: 'bad tag!' }), /Subject tag/);
@@ -109,7 +113,7 @@ test('settings sanitizer validates routing defaults against live DSH presets and
   assert.equal(cleared.defaultProvider, '');
 });
 
-test('handoff prompt is self-contained: spec, private keys, signer and destination', () => {
+test('handoff prompt is self-contained: spec, private keys, signer and destination', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mochi-handoff-'));
   try {
     const { store, privateTokens } = createTokenList({ days: 3, count: 2 });
@@ -119,9 +123,9 @@ test('handoff prompt is self-contained: spec, private keys, signer and destinati
     gw.privateBundle = bundle;
     gw.dataDir = dir;
     gw.handoffDir = dir;
-    gw.config = { mailboxAddress: 'bot@example.com', allowFrom: 'me@example.com', subjectTag: 'DESKTOP-TASK' };
+    gw.config = { mailboxAddress: 'bot@example.com', allowFrom: 'me@example.com', subjectTag: 'DESKTOP-TASK', shareModels: false };
     gw.store = { state: { addedAllow: [], removedAllow: [] } };
-    const result = gw.handoffPrompt();
+    const result = await gw.handoffPrompt();
     assert.equal(result.ok, true);
     assert.match(result.text, /HANDOFF SPEC/);
     assert.match(result.text, /YOUR PRIVATE KEY BUNDLE/);
@@ -132,7 +136,7 @@ test('handoff prompt is self-contained: spec, private keys, signer and destinati
     assert.equal(result.remaining, 2);
     // A revoked list must not hand out a private bundle.
     assert.equal(revokeTokenStore(dir), true);
-    const afterRevoke = gw.handoffPrompt();
+    const afterRevoke = await gw.handoffPrompt();
     assert.equal(afterRevoke.ok, false);
     assert.match(afterRevoke.error, /revoked/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -185,12 +189,13 @@ test('settings sanitizer accepts and bounds Mochi signature; model select catalo
   assert.equal(info.defaultEffort, 'low');
 });
 
-test('downloadKeysBundle returns downloadable JSON for an active list and refuses inactive lists', () => {
+test('downloadKeysBundle returns downloadable JSON for an active list and refuses inactive lists', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mochi-download-'));
   try {
     const gw = Object.create(MochiGateway.prototype);
     gw.dataDir = dir;
     gw.handoffDir = dir;
+    gw.config = { shareModels: false };
     const put = (store, privateTokens) => {
       writeTokenStore(dir, store);
       gw.privateBundle = {
@@ -200,9 +205,9 @@ test('downloadKeysBundle returns downloadable JSON for an active list and refuse
     };
     const active = createTokenList({ days: 3, count: 2 });
     put(active.store, active.privateTokens);
-    const result = gw.downloadKeysBundle();
+    const result = await gw.downloadKeysBundle();
     assert.equal(result.ok, true);
-    assert.equal(result.filename, 'beanie-keys.json');
+    assert.equal(result.filename, 'mochi-keys.json');
     assert.equal(result.remaining, 2);
     const parsed = JSON.parse(result.content);
     assert.equal(parsed.listId, active.store.listId);
@@ -212,11 +217,11 @@ test('downloadKeysBundle returns downloadable JSON for an active list and refuse
 
     const expired = createTokenList({ days: 1, count: 1, now: Date.now() - 2 * 86_400_000 });
     put(expired.store, expired.privateTokens);
-    assert.throws(() => gw.downloadKeysBundle(), /expired/);
+    await assert.rejects(() => gw.downloadKeysBundle(), /expired/);
 
     const revoked = createTokenList({ days: 3, count: 1 });
     put(revoked.store, revoked.privateTokens);
     revokeTokenStore(dir);
-    assert.throws(() => gw.downloadKeysBundle(), /revoked/);
+    await assert.rejects(() => gw.downloadKeysBundle(), /revoked/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

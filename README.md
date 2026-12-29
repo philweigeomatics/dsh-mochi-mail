@@ -4,7 +4,7 @@
 
 **Hand a task to DeepSeek Harness on your desktop by email, while you are away from it.**
 
-Ask a personal assistant such as Muse or Beanie to send a signed email to the monitored mailbox. Mochi verifies it, chooses a project folder, runs the task in DeepSeek Harness and emails the result back.
+Ask a personal assistant such as Muse to send a signed email to the monitored mailbox. Mochi verifies it, opens a session for the task, runs it in DeepSeek Harness and emails the result back.
 
 The hard part is trust: anyone can send an email. Mochi Mail uses **one-time signing keys**. Your personal assistant signs each task email with a private key that is used once and never travels in the email. This computer stores only the matching public keys, which cannot sign anything.
 
@@ -12,14 +12,13 @@ The hard part is trust: anyone can send an email. Mochi Mail uses **one-time sig
 
 ---
 
-## Quick start (about 20 minutes)
+## Quick start
 
 You need:
 
-- DeepSeek Harness with its Web interface. Tested on 0.3.0-rc.5; the bundled `mochi` mode needs a release that ships `@deepseek-ai/dsh-agent-preset`.
-- A Microsoft Entra app registration of your own (free, steps below).
-- A mailbox for Mochi to watch (an Outlook.com / Microsoft 365 address you are willing to dedicate to this; the grants use Microsoft Graph).
-- Your own email address (the one you will send from, or the one your personal assistant uses).
+- DeepSeek Harness with its Web interface. Tested on 0.3.0-rc.5 and 0.4.0-rc.1; the bundled `mochi` mode needs a release that ships `@deepseek-ai/dsh-agent-preset`.
+- An Outlook mailbox for Mochi to watch. **Only Outlook is supported for now:** a free Outlook.com address, or Microsoft 365. Use one you can dedicate to this. Gmail, Yahoo and iCloud cannot be Mochi's mailbox yet.
+- Your own email address (the one you will send from, or the one your personal assistant uses). It can be with any provider, including Gmail.
 - A personal assistant that can run a small Node.js script (the handoff includes the script; it only needs Node.js installed).
 
 Steps:
@@ -31,29 +30,49 @@ Steps:
    ```
 
    It adds a **Mochi Mail** page under **Settings** and a `mochi_mail` tool.
+
+   To update later, run this and restart DSH. DSH 0.4 needs Mochi Mail 1.1.0 or newer.
+
+   ```sh
+   dsh plugin --profile web update dsh-mochi-mail
+   ```
+
 2. **Open Settings → Mochi Mail.** Everything is configured there.
-3. **Fill in the mailbox settings.** Set **Monitored mailbox** to the address Mochi should watch. Set **Allowed senders** to your own email address(es), one per line. Paste your **Microsoft application (client) ID** from the section below. Choose **Default model** (and effort) from the dropdown — pick **DSH default** to follow your current DSH model, or pick one of the listed models. Review **Mochi's signature** if you want your own wording. Press **Save settings**.
-4. **Connect the mailbox.** If no sign-in exists yet, the page shows **Complete the Microsoft sign-in** with a short code and a **Open Microsoft sign-in** button. Open it, enter the code, sign in to the monitored mailbox, and approve Mail.ReadWrite and Mail.Send. The page notices the approval by itself. (If you connect a different mailbox later, saving the new address removes the old sign-in.)
+3. **Fill in the mailbox settings.** Set **Monitored mailbox** to the address Mochi should watch. Set **Allowed senders** to your own email address(es), one per line. Choose **Default model** (and effort) from the dropdown — pick **DSH default** to follow your current DSH model, or pick one of the listed models. Review **Mochi's signature** if you want your own wording. Press **Save settings**.
+4. **Connect the mailbox.** You do not need an Azure account or an app ID. If no sign-in exists yet, the page shows **Complete the Microsoft sign-in** with a short code and a **Open Microsoft sign-in** button. Open it, enter the code, sign in to the monitored mailbox, and approve Mail.ReadWrite and Mail.Send. The page notices the approval by itself. (If you connect a different mailbox later, saving the new address removes the old sign-in.)
 5. **Generate one-time keys.** In **One-time task keys**, choose how many days the list should stay valid (default 7) and how many keys (default 100). Press **Generate new keys**. Generating a new list immediately invalidates the previous list. Then press **Download keys JSON** straight away and upload that file to your personal assistant, then delete the download. The private keys are held in memory only and are gone once DSH restarts. This is the normal flow on every later trip: if your agent already knows how Mochi works, the JSON key file is all it needs.
 6. **First time only: give the agent the protocol.** In **Handoff to your personal agent**, press **Copy handoff prompt** and paste it into a private chat with your assistant. It bundles the protocol, its private one-time keys and the signing helper. **Never email it or post it anywhere.** The prompt also sits in a text box you can select manually if copying is blocked. The protocol and the signing helper, without keys, are also saved at `~/Mochi Handoff/`. A returning assistant that already has the protocol only needs the downloaded key file.
 7. **Send a test task.** Tell your assistant something like:
 
    > Send a desktop task: create a file called hello.txt with the line "Mochi is live", then tell me when it is done.
 
-   Within about a minute Mochi should create `Desktop/Mochi Tasks/<date>-<title>/`, start a DSH session there, create the file, and send back a signed "Done" email.
+   Within about a minute Mochi should create `Desktop/Mochi Tasks/<date>/<title>/`, start a DSH session named after the task, create the file, and send back a signed "Done" email.
 
-### Create your Microsoft app registration
+### What approving the sign-in means
 
-Mochi signs in to the mailbox through an app registration that belongs to you, so the consent screen and sign-in logs are yours and nobody else can switch it off.
+The approval screen shows an app called **Mochi Mail**. Microsoft may mark it as unverified, because the publisher has not been through Microsoft's business verification.
 
-1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) → **App registrations** → **New registration**.
-2. Under **Supported account types**, choose the option that includes **personal Microsoft accounts** if the mailbox is an Outlook.com address.
-3. Leave **Redirect URI** blank and register.
-4. Copy the **Application (client) ID** from the Overview page into **Settings → Mochi Mail**.
-5. Under **Authentication**, set **Allow public client flows** to **Yes** and save.
-6. Under **API permissions**, add the Microsoft Graph **delegated** permissions `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`. A work tenant may need an administrator to approve them.
+- You give access to the Mochi running on your computer. The sign-in is stored in DSH on that computer.
+- Mail travels directly between your computer and Microsoft. It does not pass through a server run by the author, and the author cannot open your mailbox. The text and files of a task go to the AI model you use in DSH, as in any DSH chat.
+- A work or school account may need an administrator to approve the app first. If that is not possible, use a free Outlook.com mailbox.
 
-The client ID is not a secret. For a work mailbox, also fill in **Tenant**.
+### Optional: use your own Microsoft app
+
+Most people can skip this. Mochi has a built-in Microsoft app, so you need no Azure account and no payment card.
+
+Use your own app if your organization requires it, if you do not want to depend on the built-in one, or if you publish a modified version of Mochi. In a modified version, also replace `MOCHI_CLIENT_ID` in `lib/auth.js`.
+
+You need a Microsoft directory to keep the app in. A personal Outlook.com account usually has none. Signing up for a [free Azure account](https://azure.microsoft.com/free) creates one. Microsoft may ask for a phone number and a payment card. Mochi uses no paid Azure services. Microsoft can [block and later delete a directory that is not used](https://learn.microsoft.com/en-us/entra/fundamentals/inaccessible-tenant), and the app goes with it.
+
+1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) → **Entra ID** → **App registrations** → **New registration**.
+2. Give it a name you will recognize. You see this name when you approve the sign-in.
+3. Under **Supported account types**, choose **Any Entra ID Tenant + Personal Microsoft accounts**. If you choose **Personal accounts only** instead, enter `consumers` as the **Tenant** in Mochi. If you limit the app to one organization, enter that organization's tenant.
+4. Leave **Redirect URI** blank and register.
+5. Under **Authentication**, turn on **Allow public client flows** and save. It is on the **Settings** tab, or under **Advanced settings** in the older layout. The sign-in fails without it.
+6. Under **API permissions**, add the Microsoft Graph **delegated** permissions `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`.
+7. Copy the **Application (client) ID** from the Overview page into **Settings → Mochi Mail → Advanced: use your own Microsoft app** and save. The ID is not a secret.
+
+To move a connected mailbox to a different app, save the new ID (or clear it to use the built-in app) and press **Connect mailbox**. The old sign-in keeps working until you approve the new one. If the new one fails, Mochi says why and stays connected.
 
 ---
 
@@ -61,7 +80,7 @@ The client ID is not a secret. For a work mailbox, also fill in **Tenant**.
 
 ```text
  You on your phone
-   │  chat with your personal assistant (Muse / Beanie)
+   │  chat with your personal assistant (Muse, for example)
    │  "Send a desktop task: …"
    ▼
  Personal assistant                        (holds private one-time keys)
@@ -75,7 +94,7 @@ The client ID is not a secret. For a work mailbox, also fill in **Tenant**.
    │                                5. attachments match the signed list?
    │                                6. burn the key
    ▼
- Matching project or a new folder under Desktop/Mochi Tasks/
+ A new folder in today's workspace under Desktop/Mochi Tasks/
    │  Separate brief, attachments and reply outbox
    ▼
  New DSH session (chosen mode and model)
@@ -123,7 +142,7 @@ The private key never appears in the email. A useful way to think about it: the 
 
 **Signed is not encrypted.** Nothing in this system encrypts email content or attachments. The `payload` is only base64url-encoded so it survives mail formatting unchanged — anyone can decode it and read the instruction. Attachments are the original files, unchanged. The signature proves who sent the task and that it was not altered; it does not hide the content. You can read every task in your Sent Items and every reply in your inbox or in the Mochi mailbox's Sent Items. The signing helper also writes a quoted, human-readable copy of each task above the signed block for easy reading.
 
-Full protocol for the personal assistant: [docs/BEANIE-SPEC.md](docs/BEANIE-SPEC.md). Beanie/Muse does not need to know anything about DSH internals, only this protocol.
+Full protocol for the personal assistant: [docs/AGENT-SPEC.md](docs/AGENT-SPEC.md). Your assistant does not need to know anything about DSH internals, only this protocol.
 
 ---
 
@@ -142,9 +161,22 @@ The assistant decides how to word the task, attaches files, signs the email and 
 | A new task | “Send a desktop task: …” |
 | A follow-up in the same task | “Reply to that desktop task and ask it to …” |
 | A different agent mode | “Send a desktop task using the researcher mode: …” (only if your DSH has that mode) |
-| A different model | “Send a desktop task using model … : …” (optional) |
+| A different model | “Send a desktop task using the Baidu DeepSeek model: …” (optional). Use the names you see in DSH. |
+| More or less thinking | “Send a desktop task and have it think hard: …” (optional). Without this, your assistant picks a level to suit the task. |
+| Another model for the same task | “Reply to that desktop task and have it redone with Claude Sonnet.” |
 
-Each signed email — task or follow-up — uses one key from the list. When the 100 keys are gone, or the days run out, issue a fresh list and tell your assistant the new handoff.
+**Naming a model.** Use the names you see in DSH, for example “the Baidu DeepSeek one”. The keys file includes a list of your models: the connection's name, the model's name and the ID DSH needs. Your assistant finds the one you mean and sends its ID.
+
+- Your assistant can only recognise names that are on the list. If you say “Baidu”, the word has to be in the connection's display name. To rename one, open **Settings → Models → Edit → Advanced settings → Display name**.
+- If you add or rename a model later, press **Copy model list** in Settings → Mochi Mail and paste it to your assistant. You do not need new keys.
+- The signing helper stops, without using a key, when you asked for a model and your assistant forgot to set it.
+- Your assistant also picks how hard the model should think, from the levels that model offers. Simple tasks get a light level and demanding ones a high level. It uses the most expensive levels only when you ask. To decide this yourself, turn off **Let my agent choose the thinking level**.
+- The “Started” email says which model and thinking level are running. If you named no model, it is your default model.
+- Replies keep the model and thinking level their task is using, unless you name another one.
+- An assistant without the list can still send your own words, such as “baidu deepseek” or “the cheapest gpt”. Mochi then compares them with your models. If several fit, it takes your default when it is one of them, otherwise the lighter model, then the newest.
+- If a word fits nothing, the task does not start. Mochi never swaps in another provider, because that could bill a different account.
+
+Each signed email — task or follow-up — uses one key from the list. When the 100 keys are gone, or the days run out, issue a fresh list and give your assistant the new keys file.
 
 ---
 
@@ -154,14 +186,25 @@ The Mochi mascot lives at the bottom of the Harness sidebar, including New Sessi
 
 One email thread is one task conversation.
 
-- A **new thread** gets a new session. With automatic matching on, a clear topic match can reuse the project files without carrying over the previous chat or approvals. Mochi uses signed titles and instructions, not the transport subject. For instance, “2026 tax invoices” and “2026 T4” can share a workspace. Different years and ambiguous matches get separate folders.
-- By default, Mochi considers only eligible projects from that sender under the configured task root. Other DSH workspaces are opt-in under **Additional DSH workspaces**. Enable only projects whose files the sender may access. Sharing a folder gives the agent access to its contents, not just the current email.
+- A **new thread** is a new task. It gets its own session, named after the task, inside that day's workspace, such as “Mochi · Dec 27, 2026”. Tasks of one day have separate folders and can run at the same time. The first task on another date starts another workspace.
+- The date is the day the email arrived. Each sender gets their own workspace for the day.
 - Later signed messages in the **same thread** are follow-ups: they run in the same session and workspace, with the full earlier conversation and files available. Follow-ups wait if the earlier task is still running.
 - Every message needs its own unused key. Follow-ups also include the `taskId` from the previous signed result, so the thread is found even if the subject changed.
 - Old quoted text is ignored: a reply that quotes the earlier signed block does not count as a new instruction, and a message with two unquoted signed blocks is rejected.
 - Our own replies contain a `MOCHI SIGNED RESULT` block, never a `TASK` block, so they cannot be mistaken for instructions.
-- For related work in a new chat, ask Muse to start a separate thread with the same project name and year, without the payload's `taskId`. To choose a folder explicitly, begin the signed instructions with `Workspace: task-1a2b3c4d` (substitute a previous task ID), `Workspace: Exact project name`, or `Workspace: new`. Put the task on the next line. An invalid or ambiguous explicit choice stops the task instead of guessing.
-- Tasks in one workspace run in arrival order. Each new thread in an existing project gets `mochi-requests/<taskId>/email.md` and its own attachments directory. Existing files are not moved or renamed. See **Recent tasks** to check whether a session was created or resumed.
+- A new task does not see earlier chats. It may look at the files of your earlier tasks when you refer to them. To point at one, begin the signed instructions with `Workspace: task-1a2b3c4d` (a previous task ID) and put the task on the next line.
+- See **Recent tasks** to check whether a session was created or resumed.
+
+### Other ways to arrange tasks
+
+**Workspaces for new tasks** in Settings has two more choices.
+
+- **Matching project, or a new workspace.** A clear topic match reuses the project's files in a new session. Mochi uses signed titles and instructions, not the transport subject. For instance, “2026 tax invoices” and “2026 T4” can share a workspace. Different years and ambiguous matches get separate folders. To keep companies or clients apart, list their names under **Keywords that keep projects apart**. A task that mentions one joins only a project that mentions it too. Tasks in one project run in arrival order, each with its own `mochi-requests/<taskId>/`.
+- **A workspace for each task.** Nothing is shared.
+
+With any choice, `Workspace: Exact project name` or, for a workspace of its own task, `Workspace: task-1a2b3c4d` picks an existing one. An invalid or ambiguous name stops the task instead of guessing. DSH workspaces that Mochi did not create are opt-in under **Additional DSH workspaces**. Enable only projects whose files the sender may access, because sharing a folder gives the agent access to everything in it.
+
+**Updating from 1.2 or earlier:** new tasks now go into one workspace per day. Existing tasks stay where they are and replies still reach them. To keep the old behaviour, choose **Matching project, or a new workspace**. Then generate new keys and paste the handoff prompt to your assistant once, so it gets the model list and the new signing helper.
 
 ---
 
@@ -173,10 +216,14 @@ One email thread is one task conversation.
 | **Allowed senders** | Only these addresses can send tasks. Put your own address(es) here. Mochi's own address is never allowed, which prevents reply loops. |
 | **Subject tag** | Required in every task subject: `[DESKTOP-TASK]` by default. |
 | **Task folder** | Where new task workspaces are created. Blank means `~/Desktop/Mochi Tasks`. |
-| **Reuse a matching project** | On by default. Turning this off disables automatic selection, not explicit routing or replies. |
+| **Workspaces for new tasks** | **One workspace per day** by default. The other choices are **Matching project, or a new workspace** and **A workspace for each task**. Replies always continue their own session. |
+| **Time zone** | Decides which day a task belongs to. Blank uses this computer's clock. Shown with one workspace per day. |
+| **Keywords that keep projects apart** | Shown when matching projects. None by default. Company or client names whose work must not mix, separated by commas. Capital letters, spaces and hyphens do not matter, and only whole words count. |
 | **Additional DSH workspaces** | None by default. Select only projects Mochi should be allowed to work in, then save. |
 | **Default mode** | Agent preset for new sessions when the signed task does not name one. The plugin includes the `mochi` preset (built for unattended work: it never stops to ask the user a question). |
-| **Default model / reasoning effort** | Chosen from dropdowns of the models this DSH actually has, with a **DSH default** choice. No model ids to type. |
+| **Default model / reasoning effort** | Chosen from dropdowns of the models this DSH actually has, with a **DSH default** choice. No model ids to type. DSH default changes when you pick another model in a DSH chat. |
+| **Include my model list in the keys file** | On by default. Gives your assistant the names and IDs of your models. No API keys or web addresses. |
+| **Let my agent choose the thinking level** | On by default. Your assistant picks a level for each task from the ones the model offers. Off means only when you name one. |
 | **Mochi's signature** | Mochi's own plain-text signature, appended to every reply it sends (Started, Done/Failed, Not started). Defaults to `Mochi` / `Desktop email assistant for DeepSeek Harness`. It is separate from your personal email signature; leave blank for none. |
 | **Check interval** | How often to look in the mailbox while DSH is running. |
 | **Start Microsoft sign-in automatically** | When disconnected, show a new device sign-in code automatically. |
@@ -184,14 +231,14 @@ One email thread is one task conversation.
 | **Signed result on completion** | Sends the signed final answer when the task finishes. |
 | **Max instructions per hour** | Safety cap on accepted signed emails in a rolling hour (0 = no cap). |
 | **Max attachments** | Most files accepted on one email. |
-| **Microsoft app: client ID / tenant** | Required once. Your own Microsoft Entra app registration ([steps](#create-your-microsoft-app-registration)). Leave the tenant blank for a personal Outlook.com mailbox. |
+| **Microsoft app: client ID / tenant** | Optional. Leave both blank to use Mochi's built-in Microsoft app, or enter [your own](#optional-use-your-own-microsoft-app). |
 
 All changes take effect immediately; saving does not restart DSH. Settings are stored in this DSH profile's configuration for the plugin, not in the plugin's source folder.
 
 ### One-time keys section
 
 - **Generate new keys** creates `count` new Ed25519 key pairs for `days` days. It immediately invalidates every earlier key. The private half stays in memory until you revoke it, replace it or restart DSH; it is never written to this computer.
-- **Download keys JSON** downloads the current private bundle as `beanie-keys.json`. Upload that file to your personal agent (Muse, Beanie). If the agent already knows the protocol, this file is all it needs after the old keys expire. The file contains private one-time keys — treat it like a password; never email it or post it publicly.
+- **Download keys JSON** downloads the current private bundle as `mochi-keys.json`. Upload that file to your personal agent. If the agent already knows the protocol, this file is all it needs after the old keys expire. The file contains private one-time keys — treat it like a password; never email it or post it publicly.
 - **Revoke all unused keys** clears the list immediately.
 - The countdown starts when the list is generated. It cannot be extended: generate a fresh list when you need more time. The desktop stores the absolute expiry date and checks it on every email, even before the file is cleared.
 - Status shows list ID, how many keys remain and the local expiry time.
@@ -199,8 +246,8 @@ All changes take effect immediately; saving does not restart DSH. Settings are s
 ### Handoff section
 
 - **Copy handoff prompt** is for the first time (or a brand-new assistant): it copies one self-contained message with setup explanation, the full protocol, the private key bundle and the signing helper source. Paste it into a private chat with that assistant. After the agent knows the protocol, you only need **Download keys JSON** each time you generate a new list.
-- The protocol and signer are on disk in `~/Mochi Handoff/`: `BEANIE-SPEC.md` and `beanie-signer.mjs`. Neither contains a key. If an older version left a `beanie-keys.json` there, the Settings page warns you: delete it once your agent has it.
-- Treat the prompt and `beanie-keys.json` like a password. Anyone who gets them can send signed tasks from an allowlisted address until the list expires or you revoke it. Never put them in an email to Mochi or in a public chat.
+- The protocol and signer are on disk in `~/Mochi Handoff/`: `AGENT-SPEC.md` and `mochi-signer.mjs`. Neither contains a key. If an older version left a key file there, the Settings page warns you: delete it once your agent has it.
+- Treat the prompt and `mochi-keys.json` like a password. Anyone who gets them can send signed tasks from an allowlisted address until the list expires or you revoke it. Never put them in an email to Mochi or in a public chat.
 
 ---
 
@@ -236,13 +283,15 @@ All changes take effect immediately; saving does not restart DSH. Settings are s
 
 | Symptom | What to check |
 |---|---|
-| No sign-in code appears | Are **Monitored mailbox** and your **client ID** filled in and saved? Press **Connect mailbox**. Check that **Start Microsoft sign-in automatically when disconnected** is on. |
+| No sign-in code appears | Is **Monitored mailbox** filled in and saved? Press **Connect mailbox**. Check that **Start Microsoft sign-in automatically when disconnected** is on. |
 | Signed in as the wrong account | Set the right mailbox, save, and use **Sign out** then **Connect mailbox**. |
 | Task email gets no reply and no task appears | Unverified mail is ignored silently. Confirm the sender is on the allowlist, the subject contains `[DESKTOP-TASK]`, the email contains a current signed block, and the key list is not expired or revoked. |
 | “Not started” notice | The email was correctly signed but could not run: for example an unknown mode or model, attachments that do not match, or the hourly limit. The notice gives the reason, and that key is used up. |
 | Task ran but no completion email | Check **Recent tasks** and the workspace on disk. **Settings → Mochi Mail** shows the last inbox check time. |
 | Handoff copy button does nothing | Select the text in the large box and copy it with Ctrl+C. |
 | After changing the mailbox, emails are ignored | Finish the new sign-in shown on the page. |
+| Mochi says the mailbox was connected through a different Microsoft app | It keeps working. To switch, press **Connect mailbox** and approve the new sign-in. |
+| Microsoft asks for admin approval | The account belongs to an organization that controls apps. Ask its administrator, or use a free Outlook.com mailbox. |
 
 `mochi_mail` with `action: "status"` (from any normal DSH chat) returns the same diagnostic state in JSON, including the last check time and rejection counters.
 
@@ -256,9 +305,9 @@ All changes take effect immediately; saving does not restart DSH. Settings are s
 | `~/.dsh/data/mochi-mail/result-signing-key.json` | Desktop's own Ed25519 key pair used to sign result emails; its public half is in the handoff bundle. |
 | `~/.dsh/data/mochi-mail/state.json` | Mailbox identity, seen message IDs and the task ledger, including each task's instructions in plain text. |
 | `~/.dsh/data/mochi-mail/locks/` | Durable send markers that stop duplicate completion emails. |
-| `~/Mochi Handoff/` | `BEANIE-SPEC.md` and `beanie-signer.mjs` for your personal assistant. No keys. |
+| `~/Mochi Handoff/` | `AGENT-SPEC.md` and `mochi-signer.mjs` for your personal assistant. No keys. |
 | DSH credentials store | Microsoft Graph grant for the Mochi mailbox (refresh token). |
-| `~/Desktop/Mochi Tasks/` (or your Task folder) | One folder per project. Additional threads have separate briefs under `mochi-requests/`; each task has its own `outbox/<taskId>/`. |
+| `~/Desktop/Mochi Tasks/` (or your Task folder) | One folder per day, such as `2026-12-27/`, with a folder for each task inside. Each task has its own `email.md`, `attachments/` and `outbox/<taskId>/`. |
 
 ---
 
@@ -266,8 +315,8 @@ All changes take effect immediately; saving does not restart DSH. Settings are s
 
 - DSH must be running. Polling is about once a minute.
 - File attachments: up to 25 MiB each, default 20 files and 100 MiB total per email. They are downloaded byte-for-byte (a PDF stays the same PDF), never encrypted or modified. Cloud-link attachments and attached Outlook items are not downloaded.
-- The mailbox must be a Microsoft account reachable through Microsoft Graph. The plugin uses the same device-code sign-in style as Outlook over Graph; no desktop mail client is involved.
-- A new task is an ordinary top-level DSH session under its selected workspace in the sidebar. You can open it, read its transcript and continue the conversation there.
+- Mochi's own mailbox must be Outlook.com or Microsoft 365, because Mochi reads it through Microsoft Graph. No desktop mail client is involved. Tasks can come from any email provider.
+- A new task is an ordinary top-level DSH session, named after the task, under its workspace in the sidebar. You can open it, read its transcript and continue the conversation there.
 - If DSH restarts mid-task, queued and running tasks are recovered where possible; a task whose session never started is marked failed rather than run twice.
 - If the agent ends with an error or no answer, the result email is labelled “Failed” and is still signed.
 - HTML emails are converted to plain text for parsing. Sending plain text is the most reliable form.
@@ -287,7 +336,7 @@ All changes take effect immediately; saving does not restart DSH. Settings are s
 - Gateway: [lib/gateway.js](lib/gateway.js) — polling, verification, threads, session creation, result emails.
 - Protocol: [lib/signed-envelope.js](lib/signed-envelope.js), [lib/signing.js](lib/signing.js), [lib/tokens.js](lib/tokens.js), [lib/settings.js](lib/settings.js), [lib/ui-route.js](lib/ui-route.js).
 - Agent-facing tool: [lib/tools.js](lib/tools.js) — also supports `save_settings` so chat and page share one implementation.
-- Personal-assistant handoff: [docs/BEANIE-SPEC.md](docs/BEANIE-SPEC.md), [tools/beanie-signer.mjs](tools/beanie-signer.mjs).
+- Personal-assistant handoff: [docs/AGENT-SPEC.md](docs/AGENT-SPEC.md), [tools/mochi-signer.mjs](tools/mochi-signer.mjs).
 - Deeper technical notes: [docs/DETAIL.md](docs/DETAIL.md).
 - Tests: `npm test`. They use synthetic keys and mailboxes and never touch the network.
 

@@ -47,13 +47,14 @@ test('key files and oversized files are left out and reported', () => {
   try {
     mkdirSync(outboxPath(task), { recursive: true });
     const put = (name, data) => writeFileSync(join(outboxPath(task), name), data);
-    put('beanie-keys.json', '{}');
+    put('mochi-keys.json', '{}');
+    put('beanie-keys.json', '{}'); // the name version 1.0 used
     put('notes.txt', '-----BEGIN PRIVATE KEY-----');
     put('huge.pdf', Buffer.alloc(MAX_REPLY_BYTES + 1));
     put('ok.csv', 'a,b');
     const result = collectReplyFiles(task);
     assert.deepEqual(names(result), ['ok.csv']);
-    assert.equal(result.skipped.length, 3);
+    assert.equal(result.skipped.length, 4);
   } finally { rmSync(task.folder, { recursive: true, force: true }); }
 });
 

@@ -7,12 +7,12 @@
  * Writes:
  *   ~/.dsh/data/mochi-mail/tokens.json       public keys + expiry (desktop store)
  *   ~/.dsh/data/mochi-mail/result-signing-key.json  desktop result key pair
- *   ~/Mochi Handoff/beanie-keys.json         private keys for Beanie (never email)
- *   ~/Mochi Handoff/BEANIE-SPEC.md
- *   ~/Mochi Handoff/beanie-signer.mjs
+ *   ~/Mochi Handoff/mochi-keys.json         private keys for your personal agent (never email)
+ *   ~/Mochi Handoff/AGENT-SPEC.md
+ *   ~/Mochi Handoff/mochi-signer.mjs
  *
  * The Settings page never writes private keys to disk; this command does. Move
- * beanie-keys.json to your agent and delete it here, because any task Mochi
+ * mochi-keys.json to your agent and delete it here, because any task Mochi
  * runs could read it.
  *
  * Run this only while the desktop is at the desk: issuing a list immediately
@@ -54,10 +54,10 @@ const bundle = {
   tokens: privateTokens,
   desktopResultPublicKey: resultKey.publicKey,
 };
-const bundlePath = join(handoffDir, 'beanie-keys.json');
+const bundlePath = join(handoffDir, 'mochi-keys.json');
 writeFileSync(bundlePath, JSON.stringify(bundle, null, 2), { encoding: 'utf8', mode: 0o600 });
-copyFileSync(join(here, '..', 'docs', 'BEANIE-SPEC.md'), join(handoffDir, 'BEANIE-SPEC.md'));
-copyFileSync(join(here, 'beanie-signer.mjs'), join(handoffDir, 'beanie-signer.mjs'));
+copyFileSync(join(here, '..', 'docs', 'AGENT-SPEC.md'), join(handoffDir, 'AGENT-SPEC.md'));
+copyFileSync(join(here, 'mochi-signer.mjs'), join(handoffDir, 'mochi-signer.mjs'));
 
 console.log(JSON.stringify({
   ok: true,
@@ -67,8 +67,8 @@ console.log(JSON.stringify({
   days: store.days,
   count: store.count,
   tokensFile: join(dataDir, 'tokens.json'),
-  beanieKeysPath: bundlePath,
+  keysPath: bundlePath,
   handoffDir,
-  warning: 'beanie-keys.json is private. Move it to your agent, then delete it from this computer.',
+  warning: 'mochi-keys.json is private. Move it to your agent, then delete it from this computer.',
   existingBefore,
 }, null, 2));

@@ -3,7 +3,10 @@ node_modules/
 *.log
 .DS_Store
 # Never commit keys or local state
+mochi-keys*.json
 beanie-keys*.json
 tokens.json
 result-signing-key.json
 state.json*
+# Notes for coding agents on the maintainer's computer
+AGENTS.local.md

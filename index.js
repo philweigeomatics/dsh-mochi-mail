@@ -3,8 +3,8 @@
  *
  * A dedicated mailbox (set by the user in Settings → Mochi Mail) is the inbox
  * and outbox for signed one-time email tasks. Each thread opens a fresh DSH
- * session in a matched or new workspace, with the requested agent mode and
- * model. No other mailbox on this computer is touched.
+ * session in the day's workspace, a matched one or a new one, with the requested
+ * agent mode and model. No other mailbox on this computer is touched.
  */
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -38,6 +38,8 @@ async function loadSchemastery() {
 }
 
 const z = await loadSchemastery();
+// A private copy can carry its own starting values in package.json. The public release has none.
+const { mochiDefaults = {} } = createRequire(import.meta.url)('./package.json');
 // Some DSH hosts extend Schemastery with live refs. The stock 3.18 schema
 // only returns ordinary field values; the gateway accepts both representations.
 const live = field => typeof field.volatile === 'function' ? field.volatile() : field;
@@ -48,11 +50,16 @@ const live = field => typeof field.volatile === 'function' ? field.volatile() : 
  */
 export const Config = z
   ? z.object({
-    mailboxAddress: live(z.string().default('').description('The email mailbox Mochi monitors for signed tasks (for example a dedicated Outlook address).')),
+    mailboxAddress: live(z.string().default('').description('The Outlook.com or Microsoft 365 mailbox Mochi monitors for signed tasks.')),
     allowFrom: live(z.string().default('').description('Sender addresses allowed to send tasks, one per line. This is normally your own email address(es) and your personal agent sending on your behalf.').role('textarea')),
     tasksRoot: live(z.string().default('').description('Folder where task workspaces are created on the Desktop. Blank uses ~/Desktop/Mochi Tasks.')),
-    autoWorkspace: live(z.boolean().default(true).description('Open a separate session in a clearly matching Mochi workspace.')),
+    groupBy: live(z.string().default('').description('How new tasks are arranged: date (one workspace per day), topic (a matching project) or task (a workspace each). Blank means date.')),
+    timeZone: live(z.string().default('').description('Time zone that decides which day a task belongs to, for example America/Vancouver. Blank uses this computer.')),
+    shareModels: live(z.boolean().default(true).description('Include the names and IDs of your models in the keys file, so your personal agent can choose the one you ask for.')),
+    agentEffort: live(z.boolean().default(true).description('Let your personal agent choose a thinking level for each task. Off means only when you name one.')),
+    autoWorkspace: live(z.boolean().default(true).description('Older form of the choice above. Off means a workspace for each task.')),
     projectWorkspaceIds: live(z.string().default('').description('Additional DSH workspaces approved in Mochi Mail settings, by registered ID.')),
+    projectKeywords: live(z.string().default(mochiDefaults.projectKeywords || '').description('Company or client names that keep projects apart. A task that mentions one joins only a project that mentions it too.')),
     subjectTag: live(z.string().default('DESKTOP-TASK').description('Subject tag required on task emails, shown as [DESKTOP-TASK].')),
     pollMinutes: live(z.number().default(1).description('How often to check the mailbox while DSH is running.')),
     autoSignIn: live(z.boolean().default(true).description('Start the Microsoft device-code sign-in automatically when no mailbox grant is stored.')),
@@ -64,8 +71,8 @@ export const Config = z
     replyOnComplete: live(z.boolean().default(true).description('Email a signed result when a task finishes.')),
     maxTasksPerHour: live(z.number().default(30).description('Maximum accepted signed instructions per rolling hour; 0 disables the cap.')),
     maxAttachments: live(z.number().default(20).description('Maximum non-inline attachments per email.')),
-    clientId: live(z.string().default('').description('Your Microsoft Entra application (client) ID. Required before the mailbox can be connected.')),
-    tenant: live(z.string().default('').description('Optional Microsoft tenant name/ID for work accounts. Blank uses common (personal accounts).')),
+    clientId: live(z.string().default('').description('Optional Microsoft Entra application (client) ID of your own. Blank uses the app built into Mochi Mail.')),
+    tenant: live(z.string().default('').description('Optional Microsoft tenant, for a client ID of your own that is limited to one organization. Blank works for the built-in app.')),
     mochiSignature: live(z.string().default(DEFAULT_MOCHI_SIGNATURE).description("Mochi's own plain-text signature, appended to every reply Mochi sends. Blank sends no signature.").role('textarea')),
   })
   : undefined;

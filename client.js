@@ -22,28 +22,34 @@ window.__ModuleLoader__.load({
       intro: 'Ask Muse or another personal agent to send a signed task. Mochi works on this computer and emails back a signed result.',
       working: '{n} working', waiting: '{n} queued', idle: 'Idle', stale: 'Status unavailable', checking: 'Checking status',
       workingOne: 'Working', queuedOne: 'Queued',
-      autoWorkspace: 'Reuse a matching project for a new email thread',
-      workspaceHint: 'A clear match opens a new chat with access to the project files. Replies continue the original chat. Uncertain matches get a separate folder.',
+      groupLabel: 'Workspaces for new tasks',
+      groupDate: 'One workspace per day', groupTopic: 'Matching project, or a new workspace', groupTask: 'A workspace for each task',
+      groupDateHint: 'Each new task opens its own session, named after the task, inside that day’s workspace. Tasks of the same day can run side by side. Replies continue the original session.',
+      groupTopicHint: 'A clear match opens a new session with access to the project files. Uncertain matches get a separate workspace. Replies continue the original session.',
+      groupTaskHint: 'Every new task gets a separate workspace and session. Replies continue the original session.',
+      zoneLabel: 'Time zone', zoneHint: 'Decides which day a task belongs to. Blank uses this computer’s clock.',
+      keywordsLabel: 'Keywords that keep projects apart',
+      keywordsHint: 'Company or client names whose work must not mix. A task that mentions one joins only a project that mentions it too. Separate them with commas.',
       projects: 'Additional DSH workspaces', noProjects: 'No additional workspaces available.',
       projectHint: 'By default, only Mochi projects from the same sender are considered. Select other projects only if Mochi may read and write their files. Save settings to apply.',
       missingProject: 'Unavailable project', fresh: 'New workspace', reused: 'New session', resumed: 'Same session',
       howTitle: 'How it works',
       how1: 'Connect the mailbox Mochi watches and choose who may send it tasks.',
       how2: 'Issue a list of one-time keys and copy the handoff prompt to your personal agent.',
-      how3: 'Use a consistent project name and year in signed titles so related tasks share files, not chat history.',
+      how3: 'Ask your agent for a task. Name a model if you want one. A new email starts a new session, and a reply continues it.',
       loading: 'Loading…',
       retry: 'Retry',
       refresh: 'Refresh',
       sectionMailbox: 'Mailbox and connection',
       mailboxLabel: 'Monitored mailbox',
-      mailboxHint: 'The email address Mochi polls for signed tasks. Use a dedicated mailbox for best separation. Changing it signs out the previous mailbox.',
-      notConfigured: 'No monitored mailbox is set yet. Enter an email address below and save.',
+      mailboxHint: 'Outlook only for now: an Outlook.com or Microsoft 365 address that Mochi checks for signed tasks. You can send tasks from any address, including Gmail. Use a dedicated mailbox for best separation. Changing it signs out the previous mailbox.',
+      notConfigured: 'No monitored mailbox is set yet. Enter an Outlook address below and save.',
       signedInAs: 'Connected as {account}',
       signedInMismatch: 'Signed in as {account}, but the settings name {mailbox}. Save a different mailbox or sign out, then connect again.',
       notSignedIn: 'Not connected yet.',
       signInWaiting: 'Complete the Microsoft sign-in',
       signInCode: 'Enter this code at {link}',
-      signInCodeHelp: 'Open the sign-in link, enter the code shown above, and sign in to {mailbox}. This page checks automatically.',
+      signInCodeHelp: 'Open the sign-in link, enter the code shown above, and sign in to {mailbox}. Microsoft may mark the app as unverified. This page checks automatically.',
       signInExpired: 'The code expired; a new one will appear automatically.',
       connect: 'Connect mailbox',
       checkSignIn: 'Check sign-in now',
@@ -81,13 +87,16 @@ window.__ModuleLoader__.load({
       save: 'Save settings',
       saving: 'Saving…',
       saved: 'Settings saved.',
-      sectionAdvanced: 'Microsoft app registration (required once)',
-      needsClientId: 'Add your Microsoft application (client) ID in the settings below before connecting.',
+      sectionAdvanced: 'Advanced: use your own Microsoft app',
       keysGone: 'The private keys for this list are not stored on this computer. If your agent already has them, nothing is needed. Otherwise generate a new list.',
       keyFile: 'A private key file is on this computer at {path}. Any task Mochi runs could read it. Give it to your agent, then delete it here.',
       clientIdLabel: 'Microsoft application (client) ID',
+      clientIdBuiltIn: 'Built-in Mochi app',
       tenantLabel: 'Tenant',
-      clientIdHint: 'Create a free app registration in the Microsoft Entra admin center and paste its client ID here; the README has the steps. Leave Tenant blank for a personal Outlook.com mailbox.',
+      clientIdHint: 'Most people leave both blank, and Mochi uses its built-in app. If you registered your own app, paste its client ID here; the README has the steps. Fill in Tenant only if your app is limited to one organization or to personal accounts.',
+      signInAppChanged: 'This mailbox was connected through a different Microsoft app from the one Mochi now uses. It keeps working. To switch, press Connect mailbox and approve the new sign-in.',
+      signInKept: 'The new sign-in did not finish: {reason} Your mailbox is still connected with the old one.',
+      signInReplacing: 'Your mailbox stays connected with the old sign-in until you approve this one.',
       sectionTokens: 'One-time task keys',
       tokensNone: 'No one-time key list has been issued yet.',
       tokensHint: 'Before a trip, generate a fresh list. Then download the JSON file and upload it to your personal agent (Muse).',
@@ -98,6 +107,13 @@ window.__ModuleLoader__.load({
       countLabel: 'Number of one-time keys',
       issue: 'Generate new keys',
       issueConfirm: 'This immediately invalidates the current key list and the JSON you gave your agent. Click again to generate new keys.',
+      shareModels: 'Include my model list in the keys file',
+      shareModelsHint: 'Lists each model with the names you see in DSH and the ID DSH needs, so your agent can find “baidu deepseek” by itself. It has no API keys or web addresses. Save settings to apply.',
+      agentEffort: 'Let my agent choose the thinking level',
+      agentEffortHint: 'Your agent picks a level that suits each task, from the ones the model offers. A level you ask for comes first. When this is off, or your agent is unsure, tasks use the model’s usual level or the reasoning effort set above. Copy the model list again after you change this.',
+      copyModels: 'Copy model list', modelsCopied: '{n} models copied. Paste them to your agent.',
+      modelsManual: 'Could not copy automatically. Select the text below and press Ctrl+C.',
+      copyModelsHint: 'Added or renamed a model since you sent the keys? Copy the list and paste it to your agent. New keys are not needed.',
       downloadKeys: 'Download keys JSON',
       downloadHint: 'Upload this JSON file to Muse (or your personal agent). If Muse already knows how Mochi mail works, this file is all it needs — no new instructions are required. The file contains private one-time keys: never email it or post it anywhere.',
       downloaded: 'Keys JSON downloaded. Upload it to Muse.',
@@ -128,21 +144,27 @@ window.__ModuleLoader__.load({
       intro: '让 Muse 或其他个人助手发送签名任务。Mochi 会在这台电脑上完成任务，并通过邮件发回签名结果。',
       working: '正在处理 {n} 项', waiting: '{n} 项排队中', idle: '空闲', stale: '状态不可用', checking: '查询状态中',
       workingOne: '工作中', queuedOne: '排队中',
-      autoWorkspace: '新邮件主题与现有项目匹配时复用工作区',
-      workspaceHint: '明确匹配时会在原项目中新建会话，共享项目文件。回复沿用原会话。无法确定时另建工作区。',
+      groupLabel: '新任务的工作区',
+      groupDate: '每天一个工作区', groupTopic: '匹配的项目，否则新建工作区', groupTask: '每个任务一个工作区',
+      groupDateHint: '每个新任务都会在当天的工作区中新建会话，并以任务命名。同一天的任务可以同时进行。回复沿用原会话。',
+      groupTopicHint: '明确匹配时会在原项目中新建会话，共享项目文件。无法确定时另建工作区。回复沿用原会话。',
+      groupTaskHint: '每个新任务都有单独的工作区和会话。回复沿用原会话。',
+      zoneLabel: '时区', zoneHint: '用来判断任务属于哪一天。留空则使用这台电脑的时钟。',
+      keywordsLabel: '用于区分项目的关键词',
+      keywordsHint: '填写工作内容不能混在一起的公司或客户名称。提到某个名称的任务，只会加入同样提到该名称的项目。用逗号分隔。',
       projects: '其他 DSH 工作区', noProjects: '没有其他可用工作区。',
       projectHint: '默认只匹配同一发件人的 Mochi 项目。仅勾选允许 Mochi 读写的其他项目，保存设置后生效。',
       missingProject: '工作区不可用', fresh: '新工作区', reused: '新会话', resumed: '原会话',
       howTitle: '使用流程',
       how1: '连接 Mochi 收取邮件的邮箱，并设置哪些发件人可以向它发送任务。',
       how2: '签发一组一次性密钥，把交接提示词复制给你的个人 agent。',
-      how3: '在签名标题中保留项目名和年份，让相关任务共享文件，但不混用会话记录。',
+      how3: '向你的 agent 提出任务，需要时可以指定模型。新邮件会新建会话，回复则继续原会话。',
       loading: '加载中…',
       refresh: '刷新',
       sectionMailbox: '邮箱与连接',
       mailboxLabel: '受监控的邮箱',
-      mailboxHint: 'Mochi 用来接收签名任务的邮箱地址。建议使用专用邮箱。更改邮箱会移除原邮箱的登录。',
-      notConfigured: '还没有设置受监控的邮箱。请在下方填写邮箱地址并保存。',
+      mailboxHint: '目前仅支持 Outlook：Mochi 会检查这个 Outlook.com 或 Microsoft 365 邮箱中的签名任务。你可以从任何邮箱（包括 Gmail）发送任务。建议使用专用邮箱。更改邮箱会移除原邮箱的登录。',
+      notConfigured: '还没有设置受监控的邮箱。请在下方填写 Outlook 邮箱地址并保存。',
       signedInAs: '已连接：{account}',
       notSignedIn: '尚未连接。',
       connect: '连接邮箱',
@@ -170,9 +192,14 @@ window.__ModuleLoader__.load({
       replyComplete: '任务完成后用邮件发回签名结果',
       save: '保存设置',
       saved: '设置已保存。',
-      sectionAdvanced: 'Microsoft 应用注册（需设置一次）',
+      sectionAdvanced: '高级：使用你自己的 Microsoft 应用',
       clientIdLabel: 'Microsoft 应用程序（客户端）ID',
+      clientIdBuiltIn: '内置的 Mochi 应用',
       tenantLabel: '租户（Tenant）',
+      clientIdHint: '一般两项都留空即可，Mochi 会使用内置的应用。如果你注册了自己的应用，请在这里填写它的客户端 ID；步骤见 README。只有当你的应用仅限某个组织或仅限个人帐户时，才需要填写租户。',
+      signInAppChanged: '这个邮箱是通过另一个 Microsoft 应用连接的，与 Mochi 现在使用的不同。它仍然有效。如需切换，请点击「连接邮箱」并批准新的登录。',
+      signInKept: '新的登录没有完成：{reason} 邮箱仍通过原来的登录保持连接。',
+      signInReplacing: '在你批准新的登录之前，邮箱会继续使用原来的登录。',
       sectionTokens: '一次性任务密钥',
       tokensNone: '尚未签发一次性密钥列表。',
       tokensHint: '出行前生成一组新密钥，然后下载 JSON 文件并上传给你的个人 agent（Muse）。',
@@ -180,13 +207,18 @@ window.__ModuleLoader__.load({
       countLabel: '一次性密钥数量',
       issue: '生成新密钥',
       issueConfirm: '这会立即作废旧列表以及你交给 agent 的 JSON 文件。再点一次确认生成新密钥。',
+      shareModels: '在密钥文件中附上我的模型列表',
+      shareModelsHint: '列出每个模型在 DSH 中的显示名称和 DSH 需要的 ID，你的 agent 就能自己找到“百度 deepseek”。其中没有 API 密钥或网址。保存设置后生效。',
+      agentEffort: '让我的 agent 选择推理程度',
+      agentEffortHint: 'agent 会从模型提供的级别中，为每个任务选择合适的一个。你指定的级别优先。关闭此项或 agent 无法判断时，使用模型平时的级别，或上方设置的推理程度。更改后请重新复制模型列表。',
+      copyModels: '复制模型列表', modelsCopied: '已复制 {n} 个模型，请粘贴给你的 agent。',
+      copyModelsHint: '发送密钥后又添加或重命名了模型？复制列表并粘贴给你的 agent，不需要重新生成密钥。',
       downloadKeys: '下载密钥 JSON',
       downloadHint: '把这个 JSON 文件上传给 Muse（或你的个人 agent）。如果 Muse 已经知道 Mochi 邮件的协议，只需要这个文件，不需要重新发送说明。文件中包含一次性私钥，切勿通过邮件发送或公开发布。',
       downloaded: '密钥 JSON 已下载，请上传给 Muse。',
       downloadFailed: '下载密钥失败：{message}',
       revoke: '撤销所有未使用密钥',
       issued: '新密钥已生成，有效期至 {expires}。请现在下载 JSON 文件并上传给你的 agent：私钥不会保存在这台电脑上，DSH 重启后即消失。',
-      needsClientId: '连接前，请先在下方设置中填写你的 Microsoft 应用程序（客户端）ID。',
       keysGone: '此列表的私钥没有保存在这台电脑上。如果你的 agent 已经有了，无需操作；否则请生成新列表。',
       keyFile: '这台电脑上有一个私钥文件：{path}。Mochi 运行的任何任务都可能读取它。请交给你的 agent，然后在此删除。',
       revoked: '未使用的密钥已撤销。',
@@ -198,6 +230,34 @@ window.__ModuleLoader__.load({
       copied: '已复制到剪贴板',
       sectionTasks: '最近的任务',
       tasksNone: '还没有任务。',
+      retry: '重试',
+      signedInMismatch: '当前登录的是 {account}，但设置中的邮箱是 {mailbox}。请保存另一个邮箱，或退出后重新连接。',
+      signInWaiting: '请完成 Microsoft 登录',
+      signInCode: '在 {link} 输入此代码',
+      signInCodeHelp: '打开登录链接，输入上方代码，然后登录 {mailbox}。Microsoft 可能会提示该应用未经验证。本页会自动检查结果。',
+      signInExpired: '代码已过期，稍后会自动显示新代码。',
+      lastChecked: '上次检查收件箱：{time}',
+      neverChecked: '尚未检查。',
+      needsMailbox: '请先保存要监控的邮箱。',
+      subjectHint: '任务邮件的主题必须包含此标签，显示为 [{tag}]。',
+      rootHint: '新任务工作区的创建位置。留空则使用 ~/Desktop/Mochi Tasks。',
+      modePlugin: '插件默认（mochi）',
+      modeHint: '签名邮件没有指定模式时使用的 Agent 预设。',
+      autoSignIn: '断开连接时自动开始 Microsoft 登录',
+      maxTasksLabel: '每小时最多处理的签名指令数（0 = 不限）',
+      maxAttachLabel: '每封邮件最多附件数',
+      saving: '正在保存…',
+      tokensSummary: '列表 {short} · 剩余 {remaining} / {total} 个密钥 · 有效期至 {expires}',
+      tokensExpired: '此密钥列表已过期，请重新生成。',
+      tokensRevoked: '此密钥列表已撤销，请重新生成。',
+      revokeConfirm: '要撤销当前列表中所有未使用的密钥吗？此操作无法撤回。再次点击确认。',
+      copyFailed: '无法自动复制。上方文本框中的内容已选中，请按 Ctrl+C。',
+      handoffPath: '协议和签名工具（不含密钥）也保存在 {dir}。',
+      taskStatus: '状态',
+      taskTokens: '密钥',
+      sectionError: '出现问题：{message}',
+      retryApi: '重试',
+      modelsManual: '无法自动复制。请选中下方文本并按 Ctrl+C。',
     };
 
     const textStyle = {
@@ -438,6 +498,7 @@ window.__ModuleLoader__.load({
     function ProjectPicker({ label, form, setField }) {
       const [projects, setProjects] = useState(null);
       const [problem, setProblem] = useState('');
+      const group = ['topic','task'].includes(form.groupBy) ? form.groupBy : 'date';
       const selected = new Set((form.projectWorkspaceIds || '').split(/[\s,]+/).filter(Boolean));
       const rows = [...(projects || [])];
       for (const id of selected) if (!rows.some(row => row.id === id)) rows.push({id, title:label('missingProject') + ': ' + id});
@@ -446,10 +507,19 @@ window.__ModuleLoader__.load({
         setField('projectWorkspaceIds', [...selected].join(','));
       };
       return h('div', { style:{ marginBottom:18, fontSize:13 } },
-        h('label', { style:{ display:'flex', gap:7, alignItems:'center' } },
-          h('input', { type:'checkbox', checked:form.autoWorkspace !== false, onChange:e => setField('autoWorkspace',e.target.checked) }),
-          label('autoWorkspace')),
-        h('div', {style:hintStyle}, label('workspaceHint')),
+        h('label', { style:{ display:'block' } },
+          h('span', { style:labelStyle }, label('groupLabel')),
+          h('select', { value:group, style:textStyle, onChange:e => setField('groupBy',e.target.value) },
+            [['date','groupDate'],['topic','groupTopic'],['task','groupTask']].map(([value,text]) => h('option',{key:value,value},label(text))))),
+        h('div', {style:hintStyle}, label({date:'groupDateHint',topic:'groupTopicHint',task:'groupTaskHint'}[group])),
+        group === 'topic' ? h('div',null,h('label', { style:{ display:'block', marginTop:12 } },
+          h('span', { style:labelStyle }, label('keywordsLabel')),
+          h('input', { type:'text', value:form.projectKeywords ?? '', placeholder:'Acme, Northwind', style:textStyle, onChange:e => setField('projectKeywords',e.target.value) })),
+        h('div', {style:hintStyle}, label('keywordsHint')))
+          : group === 'date' ? h('div',null,h('label', { style:{ display:'block', marginTop:12 } },
+          h('span', { style:labelStyle }, label('zoneLabel')),
+          h('input', { type:'text', value:form.timeZone ?? '', placeholder:'America/Vancouver', style:textStyle, onChange:e => setField('timeZone',e.target.value) })),
+        h('div', {style:hintStyle}, label('zoneHint'))) : null,
         h('details', { style:{ marginTop:9 }, onToggle:e => {
           if (!e.currentTarget.open) return;
           setProblem('');
@@ -506,6 +576,7 @@ window.__ModuleLoader__.load({
       const [issueDays, setIssueDays] = useState('7');
       const [issueCount, setIssueCount] = useState('100');
       const [copied, setCopied] = useState('');
+      const [modelsCopy, setModelsCopy] = useState(null);
       const [catalog, setCatalog] = useState(null);
       const [catalogError, setCatalogError] = useState('');
       const [modelInfo, setModelInfo] = useState(null);
@@ -637,12 +708,33 @@ window.__ModuleLoader__.load({
         finally { setBusy(''); }
       };
 
-      const copyHandoff = async () => {
-        const text = handoff?.text ?? '';
-        let ok = false;
+      const writeClipboard = async text => {
         try {
-          if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
-        } catch { ok = false; }
+          if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+        } catch { /* the caller has another way */ }
+        return false;
+      };
+
+      const copyModels = async () => {
+        setBusy('models'); setError(''); setNotice(''); setModelsCopy(null);
+        try {
+          const result = await api('model_list');
+          let ok = await writeClipboard(result.text);
+          if (!ok) {
+            const area = document.createElement('textarea');
+            area.value = result.text;
+            document.body.appendChild(area);
+            area.select();
+            try { ok = document.execCommand('copy'); } catch { ok = false; }
+            area.remove();
+          }
+          setModelsCopy(ok ? { count: result.count } : { text: result.text });
+        } catch (failure) { setError(failure.message || String(failure)); }
+        finally { setBusy(''); }
+      };
+
+      const copyHandoff = async () => {
+        let ok = await writeClipboard(handoff?.text ?? '');
         if (!ok && handoffRef.current) {
           try { handoffRef.current.focus(); handoffRef.current.select(); ok = document.execCommand('copy'); } catch { ok = false; }
         }
@@ -658,7 +750,7 @@ window.__ModuleLoader__.load({
           const url = URL.createObjectURL(blob);
           const anchor = document.createElement('a');
           anchor.href = url;
-          anchor.download = result.filename || 'beanie-keys.json';
+          anchor.download = result.filename || 'mochi-keys.json';
           document.body.appendChild(anchor);
           anchor.click();
           anchor.remove();
@@ -750,10 +842,14 @@ window.__ModuleLoader__.load({
             h('div', { style: { fontSize: 13, marginBottom: 6, lineHeight: 1.6, color: 'var(--dsw-alias-label-primary)' } },
               label('signInCode').replace('{link}', login.verificationUri || 'https://login.microsoft.com/device'),
               h('div', { style: { fontSize: 22, fontWeight: 700, letterSpacing: 3, margin: '8px 0', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' } }, login.userCode || ''),
-              h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, label('signInCodeHelp').replace('{mailbox}', mailbox))),
+              h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, label('signInCodeHelp').replace('{mailbox}', mailbox)),
+              signedIn ? h('div', { style: { fontSize: 12, marginTop: 6, color: 'var(--dsw-alias-label-secondary)' } }, label('signInReplacing')) : null),
             h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
               login.verificationUri ? h('a', { href: login.verificationUri, target: '_blank', rel: 'noreferrer noopener', style: { ...btn(true), textDecoration: 'none', display: 'inline-block' } }, 'Open Microsoft sign-in →') : null)) : null,
-          status.needsClientId && mailbox && !signedIn ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 8, lineHeight: 1.5 } }, label('needsClientId')) : null,
+          signedIn && status.switchError ? h('div', { role: 'alert', style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 8, lineHeight: 1.5 } },
+            label('signInKept').replace('{reason}', () => status.switchError)) : null,
+          signedIn && mailboxMatches && status.signInAppChanged && !login ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginBottom: 8, lineHeight: 1.5 } },
+            label('signInAppChanged')) : null,
           status.loginPaused ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 8, lineHeight: 1.5 } }, status.mailboxState?.error || 'Sign-in paused. Save or connect again.') : null,
           status.polling?.lastError ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 8 } }, status.polling.lastError) : null,
           h('div', { style: opts },
@@ -797,13 +893,23 @@ window.__ModuleLoader__.load({
             h('label', { key, style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 13, color: 'var(--dsw-alias-label-primary)' } },
               h('input', { type: 'checkbox', checked: form[key] !== false, onChange: e => setField(key, e.target.checked) }),
               h('span', null, label(text)))),
+          h('div', { style: { marginBottom: 14 } },
+            h('label', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--dsw-alias-label-primary)' } },
+              h('input', { type: 'checkbox', checked: form.shareModels !== false, onChange: e => setField('shareModels', e.target.checked) }),
+              h('span', null, label('shareModels'))),
+            h('div', { style: hintStyle }, label('shareModelsHint'))),
+          form.shareModels !== false ? h('div', { style: { marginBottom: 14 } },
+            h('label', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--dsw-alias-label-primary)' } },
+              h('input', { type: 'checkbox', checked: form.agentEffort !== false, onChange: e => setField('agentEffort', e.target.checked) }),
+              h('span', null, label('agentEffort'))),
+            h('div', { style: hintStyle }, label('agentEffortHint'))) : null,
           h(Field, { label: label('sigLabel'), hint: label('sigHint') },
             h('textarea', { rows: 3, value: form.mochiSignature ?? '', style: { ...textStyle, fontFamily: 'ui-monospace, Consolas, monospace' }, onChange: e => setField('mochiSignature', e.target.value) })),
-          h('details', { open: status.needsClientId === true || undefined, style: { marginBottom: 14 } },
+          h('details', { open: Boolean(status.config?.clientId || status.config?.tenant) || undefined, style: { marginBottom: 14 } },
             h('summary', { style: { cursor: 'pointer', fontSize: 13, color: 'var(--dsw-alias-label-secondary)' } }, label('sectionAdvanced')),
             h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px', marginTop: 10 } },
               h(Field, { label: label('clientIdLabel') },
-                h('input', { type: 'text', value: form.clientId ?? '', style: textStyle, onChange: e => setField('clientId', e.target.value) })),
+                h('input', { type: 'text', value: form.clientId ?? '', placeholder: label('clientIdBuiltIn'), style: textStyle, onChange: e => setField('clientId', e.target.value) })),
               h(Field, { label: label('tenantLabel') },
                 h('input', { type: 'text', value: form.tenant ?? '', style: textStyle, onChange: e => setField('tenant', e.target.value) }))),
             h('div', { style: hintStyle }, label('clientIdHint'))),
@@ -829,6 +935,14 @@ window.__ModuleLoader__.load({
               : h('div', { style: { ...hintStyle, marginBottom: 12 } }, label('keysGone')))
             : null,
           status.keyFileOnDisk ? h('div', { role: 'alert', style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 10, lineHeight: 1.5 } }, label('keyFile').replace('{path}', status.keyFileOnDisk)) : null,
+          form.shareModels !== false ? h('div', { style: { marginBottom: 12 } },
+            h('div', { style: opts },
+              h('button', { type: 'button', style: btn(false), disabled: busy !== '', onClick: copyModels }, label('copyModels')),
+              modelsCopy?.count ? h('span', { role: 'status', 'aria-live': 'polite', style: { fontSize: 12, color: 'var(--dsw-alias-state-success-primary)' } }, label('modelsCopied').replace('{n}', String(modelsCopy.count))) : null),
+            modelsCopy?.text ? h('div', { style: { marginTop: 8 } },
+              h('div', { role: 'alert', style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary)', marginBottom: 6 } }, label('modelsManual')),
+              h('textarea', { readOnly: true, rows: 6, value: modelsCopy.text, onFocus: e => e.target.select(), style: { ...textStyle, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 11, whiteSpace: 'pre' } })) : null,
+            h('div', { style: hintStyle }, label('copyModelsHint'))) : null,
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0 16px', marginBottom: 6 } },
             h(Field, { label: label('daysLabel') },
               h('input', { type: 'number', min: 1, max: 365, value: issueDays, style: textStyle, onChange: e => setIssueDays(e.target.value) })),

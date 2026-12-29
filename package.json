@@ -1,6 +1,6 @@
 {
   "name": "dsh-mochi-mail",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "Hand signed tasks to DeepSeek Harness by email: verifies one-time Ed25519 signatures, runs each task in a project session and emails back a signed result.",
   "license": "MIT",
   "author": "philweigeomatics",
@@ -23,7 +23,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/delivery.test.js test/protocol.test.js test/reply.test.js test/security.test.js test/ui.test.js test/workspaces.test.js"
+    "test": "node --test test/dates.test.js test/delivery.test.js test/models.test.js test/protocol.test.js test/reply.test.js test/security.test.js test/ui.test.js test/workspaces.test.js"
   },
   "type": "module",
   "exports": {

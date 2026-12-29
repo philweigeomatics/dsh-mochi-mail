@@ -224,19 +224,19 @@ test('helpers: allowlist, slugs, attachment names', () => {
   assert.equal(sanitizeAttachmentName('report.pdf', 'fallback'), 'report.pdf');
 });
 
-test('beanie-signer CLI: sign, list, verify-result', async () => {
+test('mochi-signer CLI: sign, list, verify-result', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mochi-cli-'));
   try {
     const { store, privateTokens } = createTokenList({ days: 7, count: 2 });
     const key = ensureResultSigningKey(dir);
-    const bundlePath = join(dir, 'beanie-keys.json');
+    const bundlePath = join(dir, 'mochi-keys.json');
     writeFileSync(bundlePath, JSON.stringify({
       version: 1, algorithm: 'Ed25519', listId: store.listId, validFrom: store.activatedAt, validUntil: store.expiresAt,
       tokens: privateTokens, desktopResultPublicKey: key.publicKey,
     }));
     const { execFileSync } = await import('node:child_process');
     const { fileURLToPath } = await import('node:url');
-    const cli = fileURLToPath(new URL('../tools/beanie-signer.mjs', import.meta.url));
+    const cli = fileURLToPath(new URL('../tools/mochi-signer.mjs', import.meta.url));
     const attach = join(dir, 'brief.pdf');
     writeFileSync(attach, 'pdf-bytes');
     const out = execFileSync(process.execPath, [cli, 'sign', '--keys', bundlePath, '--to', 'mochi-tasks@outlook.com', '--id', '001', '--title', 'Test', '--instructions', 'Do the thing.', '--attach', attach], { encoding: 'utf8' });
@@ -255,7 +255,7 @@ test('beanie-signer CLI: sign, list, verify-result', async () => {
     assert.deepEqual(payload.attachments, [{ name: 'brief.pdf', size: 9, sha256: createHash('sha256').update('pdf-bytes').digest('hex') }]);
     const token = store.tokens.find(t => t.id === '001');
     assert.equal(verifyText(extracted.payload, extracted.signature, token.publicKey), true);
-    // Token burned in Beanie's copy: re-signing 001 fails.
+    // Token burned in the agent's copy: re-signing 001 fails.
     assert.throws(() => execFileSync(process.execPath, [cli, 'sign', '--keys', bundlePath, '--to', 'mochi-tasks@outlook.com', '--id', '001', '--title', 'Again', '--instructions', 'x'], { encoding: 'utf8', stdio: 'pipe' }), /already used/);
     // --to is mandatory: no destination is baked into the signer.
     assert.throws(() => execFileSync(process.execPath, [cli, 'sign', '--keys', bundlePath, '--id', '002', '--title', 'No destination', '--instructions', 'x'], { encoding: 'utf8', stdio: 'pipe' }), /--to/);

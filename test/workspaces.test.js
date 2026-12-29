@@ -9,14 +9,15 @@ import { MochiGateway } from '../lib/gateway.js';
 import { buildSignedTask, extractSignedBlock, decodePayload } from '../lib/signed-envelope.js';
 import { createTokenList, writeTokenStore, readResultSigningKey } from '../lib/tokens.js';
 import { verifyText } from '../lib/signing.js';
-import { chooseWorkspace, routeWorkspace } from '../lib/workspace-routing.js';
+import { chooseWorkspace, keywordList, routeWorkspace } from '../lib/workspace-routing.js';
 import { collectReplyFiles, outboxPath } from '../lib/outbox.js';
 import { sanitizeSettingsPatch } from '../lib/settings.js';
 import { handleUiRequest } from '../lib/ui-route.js';
 import { buildTools } from '../lib/tools.js';
+import { both, fixture as setUp, owner, second, answer } from './fixture.mjs';
 
-const owner = 'one@example.org', second = 'two@example.org';
-const answer = text=>({role:'assistant',content:[{type:'text',text}]});
+const fixture = (t,dsh) => setUp(t,dsh,{groupBy:'topic'});
+
 function signedReply(g,notice) {
   const block = extractSignedBlock(notice.body,'result');
   assert.ok(block.ok,block.reason);
@@ -29,82 +30,8 @@ function signedReply(g,notice) {
   })));
   return payload;
 }
-function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(),'mm-qa-'));
-  const home = process.env.DSH_HOME;
-  process.env.DSH_HOME = dir;
-  t.after(() => {
-    if (home === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = home;
-    rmSync(dir, {recursive:true, force:true});
-  });
-  const spaces = new Map(), agents = new Map(), events = [], inbox = new Map(), notices = [];
-  const registry = {
-    list: () => [...spaces.values()], get: id => spaces.get(id),
-    resolveByPath: async path => [...spaces.values()].find(w=>w.path===path),
-    create(path,title) {
-      const id = 'ws-'+(spaces.size+1);
-      const w = {id,path,title,sessionIds:[], async attachSession(session) { this.sessionIds.push(session); }};
-      spaces.set(id,w); return w;
-    }
-  };
-  const ctx = {
-    agents, workspaceRegistry:registry, agentPresets:{list:async()=>[{id:'mochi'}]},
-    llm:{ resolveCallConfig:async x=>x }, sessions:{flush:async()=>true},
-    sessionController:{
-      async create({cwd}) {
-        const sessionId = 'sess-'+(agents.size+1);
-        const session = {id:sessionId, cwd, deriveMessages:()=>[session.prompt,answer('Finished')]};
-        agents.set(sessionId, {session, model:{select(){}},
-          followup(message) {
-            session.prompt = message;
-            events.push({sessionId, message:message.content[0].text});
-            this.ready = new Promise(resolve=>{ this.finish = resolve; });
-          },
-          whenIdle(){return this.ready;}
-        });
-        return {sessionId};
-      },
-      async resolveAgent(id) { return {agent:agents.get(id)}; }
-    }
-  };
-  const config = {tasksRoot:join(dir,'tasks'), mailboxAddress:'test@example.org', allowFrom:owner+','+second,
-    defaultProvider:'offline',defaultModel:'test',replyOnAccept:false,replyOnComplete:false};
-  const mailbox = {
-    read:async id=>inbox.get(id), markRead:async()=>{},
-    attachments:async id=>({attachments:inbox.get(id).attachments}),
-    attachmentBytes:async id=>inbox.get(id).data,
-    send:async m=>{ notices.push(m); }
-  };
-  function reload() {
-    const g = new MochiGateway({ctx,config,logger:{warn(){}}});
-    g.mailbox = mailbox;
-    return g;
-  }
-  const g = reload();
-  const {store,privateTokens} = createTokenList({days:1,count:16});
-  writeTokenStore(g.dataDir,store);
-  async function submit({title, instructions='Please prepare a report.', from=owner, conversationId, taskId, file, subject, gateway=g}={}) {
-    const n = inbox.size, token = privateTokens[n], id = 'mail-'+n, now = Date.now();
-    const data = file ? Buffer.from(file) : null;
-    const attachments = data ? [{name:'invoice.pdf',size:data.length,sha256:createHash('sha256').update(data).digest('hex')}] : [];
-    const payload = {version:1,tokenId:token.id,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+300000).toISOString(),
-      title,instructions,taskId,attachments};
-    inbox.set(id,{id,subject:'[DESKTOP-TASK] '+(subject || 'Untrusted transport subject'),from:{address:from},
-      text:buildSignedTask(payload,token.privateKey),conversationId:conversationId || 'thread-'+n,
-      attachments:attachments.map(a=>({...a,id:'att',kind:'file'})),data});
-    const result = await gateway.handleCandidate({id});
-    return {result, task:gateway.store.findTask(result.taskId)};
-  }
-  async function finish(task) {
-    agents.get(task.sessionId).finish();
-    await tick(); await tick();
-    assert.equal(task.status,'completed',task.error);
-  }
-  return {dir,ctx,g,config,spaces,registry,agents,notices,events,submit,finish,reload};
-}
-
-test('LinkedIn build reaches the owner as a signed phone summary even if the agent staged a ZIP, README and PDF',async t=>{
-  const {submit,notices,g,agents,config,finish,events}=fixture(t);
+both('LinkedIn build reaches the owner as a signed phone summary even if the agent staged a ZIP, README and PDF',async (t,dsh)=>{
+  const {submit,notices,g,agents,config,finish,events}=fixture(t,dsh);
   config.replyOnComplete=true;
   const {task}=await submit({title:'LinkedIn connector',instructions:'Build a native DSH LinkedIn connector. Report what changed and how to set it up.'});
   assert.match(events[0].message,/away from their laptop/);
@@ -128,8 +55,8 @@ test('LinkedIn build reaches the owner as a signed phone summary even if the age
   assert.deepEqual(b.replyFiles,[]);
 });
 
-test('game link in a real-format turn is first, signed once, and unavailable to a later follow-up without another check',async t=>{
-  const {submit,notices,g,agents,config,finish}=fixture(t);
+both('game link in a real-format turn is first, signed once, and unavailable to a later follow-up without another check',async (t,dsh)=>{
+  const {submit,notices,g,agents,config,finish}=fixture(t,dsh);
   config.replyOnComplete=true;
   const {task}=await submit({title:'Orbit runner',instructions:'Build a mobile game.'});
   const {session}=agents.get(task.sessionId);
@@ -159,8 +86,8 @@ test('game link in a real-format turn is first, signed once, and unavailable to 
   assert.match(result.result,/approved host/);
 });
 
-test('never send previous assistant text or attachments on an empty or failed turn',async t=>{
-  const {submit,notices,g,agents,config}=fixture(t);
+both('never send previous assistant text or attachments on an empty or failed turn',async (t,dsh)=>{
+  const {submit,notices,g,agents,config}=fixture(t,dsh);
   config.replyOnComplete=true;
   const {task}=await submit({instructions:'Write a report.'});
   const agent=agents.get(task.sessionId);
@@ -174,8 +101,8 @@ test('never send previous assistant text or attachments on an empty or failed tu
   assert.doesNotMatch(result.result,/Confidential/);
 });
 
-test('report lists only actual attachments in its signed result and tells the owner about omissions',async t=>{
-  const {submit,notices,g,config,finish}=fixture(t);
+both('report lists only actual attachments in its signed result and tells the owner about omissions',async (t,dsh)=>{
+  const {submit,notices,g,config,finish}=fixture(t,dsh);
   config.replyOnComplete=true;
   const {task}=await submit({instructions:'Create a PDF consulting report about software market share.'});
   writeFileSync(join(outboxPath(task),'report.pdf'),'%PDF-1.7');
@@ -188,8 +115,8 @@ test('report lists only actual attachments in its signed result and tells the ow
   assert.equal(g.tasksView()[0].replyOmitted,1);
 });
 
-test('confirmed rejection gets exactly one signed text fallback; timeout does not attempt a second send',async t=>{
-  const {submit,notices,g,config,finish,agents,reload}=fixture(t);
+both('confirmed rejection gets exactly one signed text fallback; timeout does not attempt a second send',async (t,dsh)=>{
+  const {submit,notices,g,config,finish,agents,reload}=fixture(t,dsh);
   config.replyOnComplete=true;
   for (const status of [413,undefined]) {
     const {task}=await submit({instructions:'Prepare an investment memo.'});
@@ -212,8 +139,8 @@ test('confirmed rejection gets exactly one signed text fallback; timeout does no
   }
 });
 
-test('matched non-delivery report yields a signed summary only once and only to the original allowed sender',async t=>{
-  const {submit,notices,g,config,finish,reload}=fixture(t);
+both('matched non-delivery report yields a signed summary only once and only to the original allowed sender',async (t,dsh)=>{
+  const {submit,notices,g,config,finish,reload}=fixture(t,dsh);
   config.replyOnComplete=true;
   const {task}=await submit({instructions:'Make a PowerPoint presentation.'});
   writeFileSync(join(outboxPath(task),'slides.pptx'),'PK\x03\x04[Content_Types].xml ppt/presentation.xml');
@@ -246,8 +173,8 @@ test('matched non-delivery report yields a signed summary only once and only to 
   assert.doesNotMatch(summary.result,/untrusted instruction/);
 });
 
-test('three signed threads share a project, not chats, files or approval identity; a reply resumes chat two', async t=>{
-  const {g,spaces,submit,finish,events}=fixture(t);
+both('three signed threads share a project, not chats, files or approval identity; a reply resumes chat two', async (t,dsh)=>{
+  const {g,spaces,submit,finish,events}=fixture(t,dsh);
   const {task:a}=await submit({title:'2026 tax return',file:'one'});
   assert.equal(a.status,'running',a.error);
   const {task:b}=await submit({title:'2026 tax invoices',file:'two',conversationId:'thread-b'});
@@ -283,8 +210,8 @@ test('three signed threads share a project, not chats, files or approval identit
   assert.deepEqual(collectReplyFiles(d).files,[]);
 });
 
-test('separate senders, unrelated work, changed mailbox and different filing years never inherit the first task', async t=>{
-  const {submit,g,config}=fixture(t);
+both('separate senders, unrelated work, changed mailbox and different filing years never inherit the first task', async (t,dsh)=>{
+  const {submit,g,config}=fixture(t,dsh);
   const {task:a}=await submit({title:'2026 tax return'});
   const {task:b}=await submit({title:'2025 tax return'});
   const {task:c}=await submit({title:'2026 tax return',from:second});
@@ -298,8 +225,8 @@ test('separate senders, unrelated work, changed mailbox and different filing yea
   assert.notEqual(e.workspaceId,a.workspaceId);
 });
 
-test('signed first line selects an exact project without carrying a thread; ambiguous names fail closed', async t=>{
-  const {submit,finish,config}=fixture(t);
+both('signed first line selects an exact project without carrying a thread; ambiguous names fail closed', async (t,dsh)=>{
+  const {submit,finish,config}=fixture(t,dsh);
   const {task:a}=await submit({title:'Project Cedar'});
   await finish(a);
   const {task:b}=await submit({title:'Project Cedar',instructions:'Workspace: new\nDo another job.'});
@@ -308,7 +235,7 @@ test('signed first line selects an exact project without carrying a thread; ambi
   assert.equal(c.workspaceRoute,'ambiguous');
   const {result}=await submit({instructions:'Workspace: Project Cedar\nPrepare slides.'});
   assert.equal(result.outcome,'failed');
-  config.autoWorkspace=false;
+  config.groupBy='task';
   const {task:d}=await submit({instructions:'Workspace: '+a.id+'\nNew assignment.'});
   assert.equal(d.workspaceId,a.workspaceId);
   assert.equal(d.workspaceRoute,'named');
@@ -317,8 +244,8 @@ test('signed first line selects an exact project without carrying a thread; ambi
   assert.equal(e.workspaceRoute,'automatic-off');
 });
 
-test('opt-in DSH projects preserve existing materials; removing consent stops future replies and matches', async t=>{
-  const {dir,registry,g,config,submit,finish}=fixture(t);
+both('opt-in DSH projects preserve existing materials; removing consent stops future replies and matches', async (t,dsh)=>{
+  const {dir,registry,g,config,submit,finish}=fixture(t,dsh);
   const path=join(dir,'project'); mkdirSync(path);
   const existing=registry.create(path,'Cedar Harbour');
   writeFileSync(join(path,'email.md'),'old brief');
@@ -342,8 +269,8 @@ test('opt-in DSH projects preserve existing materials; removing consent stops fu
   assert.equal((await routeWorkspace(g,query)).reason,'no-match');
 });
 
-test('signed instructions provide context without a signed title, but the email subject cannot route work', async t=>{
-  const {submit}=fixture(t);
+both('signed instructions provide context without a signed title, but the email subject cannot route work', async (t,dsh)=>{
+  const {submit}=fixture(t,dsh);
   const {task:a}=await submit({subject:'Project Cedar',instructions:'Gather the 2026 tax records.'});
   const {task:b}=await submit({subject:'2026 taxes',instructions:'Review my calendar.'});
   const {task:c}=await submit({title:'Project Cedar'});
@@ -372,8 +299,80 @@ test('competing project names, ambiguous terms and years do not route on generic
   assert.equal(check('Eagle Harbour','Eagle Harbour stakeholder engagement plan'),'topic');
 });
 
-test('restart keeps the queue, starts the correct new session once and does not replay a submitted prompt',async t=>{
-  const {submit,g,reload,events,finish}=fixture(t);
+test('two DSH 0.4 workspaces may start in one folder; Mochi stays with its own',async t=>{
+  const {g,registry,spaces,submit,finish,config}=fixture(t,'0.4');
+  const {task:a}=await submit({title:'Project Alder'});
+  await finish(a);
+  // The owner adds another workspace on the same folder and moves it to the top of the list.
+  const mine = registry.create(a.folder,'My notes');
+  const rest = [...spaces]; spaces.clear(); spaces.set(mine.id,mine); for (const [id,w] of rest) spaces.set(id,w);
+  assert.equal((await registry.resolveByPath(a.folder)).id,mine.id);
+  const {task:b}=await submit({title:'Project Alder slides'});
+  assert.equal(b.status,'running',b.error);
+  assert.equal(b.workspaceId,a.workspaceId);
+  await finish(b);
+  const {task:c}=await submit({taskId:a.id,instructions:'Shorten it.'});
+  assert.equal(c.status,'running',c.error);
+  assert.equal(c.sessionId,a.sessionId);
+  await finish(c);
+  assert.deepEqual(mine.sessionIds,[]);
+  assert.deepEqual(g.projectOptions(),[{id:mine.id,title:'My notes',path:a.folder}]);
+  // A workspace that now points somewhere else is not reused.
+  config.projectWorkspaceIds=''; spaces.get(a.workspaceId).defaultEnvironmentId='gone';
+  assert.equal((await submit({taskId:a.id})).result.outcome,'failed');
+  const {task:d}=await submit({title:'Project Alder'});
+  assert.equal(d.workspaceRoute,'no-match');
+});
+
+both('project keywords keep companies apart, and sharing one never joins two projects',async (t,dsh)=>{
+  const {submit,config,registry,dir}=fixture(t,dsh);
+  config.projectKeywords='Acme West, 北极星';
+  const {task:own}=await submit({title:'2026 tax return'});
+  const {task:acme}=await submit({title:'ACME-West 2026 tax return'});
+  assert.equal(acme.workspaceRoute,'no-match');
+  const {task:brief}=await submit({title:'2026 tax invoices',instructions:'Collect these for Acme West.'});
+  assert.equal(brief.workspaceId,acme.workspaceId);
+  const {task:t4}=await submit({title:'2026 T4'});
+  assert.equal(t4.workspaceId,own.workspaceId);
+  // The title decides, so a passing mention in the brief changes nothing.
+  const {task:titled}=await submit({title:'Acme West 2026 tax slips',instructions:'Unlike 北极星, file these monthly.'});
+  assert.equal(titled.workspaceId,acme.workspaceId);
+  const {task:site}=await submit({title:'Acme West website'});
+  assert.equal(site.workspaceRoute,'no-match');
+  // An explicit choice still wins.
+  const {task:named}=await submit({title:'Acme West 2026 tax',instructions:'Workspace: '+own.id+'\nFile this here.'});
+  assert.equal(named.workspaceId,own.workspaceId);
+  // An opted-in DSH workspace is judged by its title.
+  const path=join(dir,'pine'); mkdirSync(path);
+  const pine=registry.create(path,'Pine Valley 北极星');
+  config.projectWorkspaceIds=pine.id;
+  assert.equal((await submit({title:'Pine Valley survey'})).task.workspaceRoute,'no-match');
+  assert.equal((await submit({title:'北极星 Pine Valley interviews'})).task.workspaceId,pine.id);
+});
+
+test('keywords match whole names, whatever their case, width or spacing',async ()=>{
+  const row=topic=>[{id:'one',topic}];
+  const joins=(keywords,topic,title,instructions='')=>chooseWorkspace(row(topic),{title,instructions,keywords:keywordList(keywords)}).reason==='topic';
+  assert.equal(joins('','Cedar Harbour survey','Cedar Harbour survey for Acme'),true);
+  assert.equal(joins('Acme','Cedar Harbour survey','Cedar Harbour survey for Acme'),false);
+  assert.equal(joins('Acme','Cedar Harbour survey for Acme','Cedar Harbour survey'),false);
+  assert.equal(joins('acme','Cedar Harbour survey for ＡＣＭＥ','Cedar Harbour interviews for Acme'),true);
+  assert.equal(joins('Arc','Cedar Harbour survey','Cedar Harbour survey, March and monarchs'),true);
+  assert.equal(joins('Arc','Cedar Harbour survey','Cedar Harbour survey by Arc.'),false);
+  for (const [keyword,text] of [['AT&T','for AT&T'],['C++','in C++'],['Big (Co)','by big (co)'],['a_b','by A-B'],['北极星','关于北极星的']]) {
+    assert.equal(joins(keyword,'Cedar Harbour survey','Cedar Harbour survey '+text),false,keyword);
+    assert.equal(joins(keyword,'Cedar Harbour survey '+text,'Cedar Harbour survey '+text),true,keyword);
+  }
+  assert.deepEqual(keywordList(' Acme ,acme；Big  Co\n北极星、Zed，'),['Acme','Big Co','北极星','Zed']);
+  const clean=projectKeywords=>sanitizeSettingsPatch({},{projectKeywords});
+  assert.deepEqual(await clean('Acme;ACME\nBig Co'),{projectKeywords:'Acme, Big Co'});
+  assert.deepEqual(await clean(''),{projectKeywords:''});
+  for (const bad of ['A','--','x'.repeat(61)]) await assert.rejects(clean(bad),/2 to 60/);
+  await assert.rejects(clean(Array.from({length:101},(_,i)=>'name'+i).join()),/at most 100/);
+});
+
+both('restart keeps the queue, starts the correct new session once and does not replay a submitted prompt',async (t,dsh)=>{
+  const {submit,g,reload,events,finish}=fixture(t,dsh);
   const {task:a}=await submit({title:'Project Willow'});
   const {task:b}=await submit({title:'Project Willow report'});
   // Simulate persisted state after completion, before the next session was created.
@@ -392,8 +391,8 @@ test('restart keeps the queue, starts the correct new session once and does not 
   assert.equal(events.length,3);
 });
 
-test('removed registry records and linked request or reply paths are not followed',async t=>{
-  const {dir,spaces,submit,finish}=fixture(t);
+both('removed registry records and linked request or reply paths are not followed',async (t,dsh)=>{
+  const {dir,spaces,submit,finish}=fixture(t,dsh);
   const {task:a}=await submit({title:'Project Cypress'});
   await finish(a);
   const outside=join(dir,'outside');mkdirSync(outside);
@@ -412,8 +411,8 @@ test('removed registry records and linked request or reply paths are not followe
   assert.equal(b.workspaceRoute,'no-match');
 });
 
-test('chat activity route has counts only and distinguishes waiting from running or completing',async t=>{
-  const {g}=fixture(t);
+both('chat activity route has counts only and distinguishes waiting from running or completing',async (t,dsh)=>{
+  const {g}=fixture(t,dsh);
   for(const status of ['preparing','starting','running','queued','completed','failed']) g.store.addTask({id:status,status,from:owner});
   g.completing.add('completed');
   const response=await handleUiRequest(g,new Request('http://localhost/api/mochi-mail',{
@@ -422,8 +421,8 @@ test('chat activity route has counts only and distinguishes waiting from running
   assert.deepEqual(await response.json(),{ok:true,value:{active:4,queued:1}});
 });
 
-test('stock Cordis settings update preserves other fields and a running task',async t=>{
-  const {g,ctx,config,submit,finish,registry,dir}=fixture(t);
+both('stock Cordis settings update preserves other fields and a running task',async (t,dsh)=>{
+  const {g,ctx,config,submit,finish,registry,dir}=fixture(t,dsh);
   const extra=registry.create(dir,'Demo');
   const {task}=await submit({title:'Demo task'});
   ctx.fiber={entry:{options:{config:{...config}}},async update(next){
